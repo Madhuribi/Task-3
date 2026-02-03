@@ -1,0 +1,80 @@
+import java.io.*;
+import java.net.*;
+import java.util.*;
+
+public class ChatServer {
+
+    private static Set<ClientHandler> clientHandlers = new HashSet<>();
+
+    public static void main(String[] args) {
+        System.out.println("Chat Server Started...");
+        try (ServerSocket serverSocket = new ServerSocket(5000)) {
+
+            while (true) {
+                Socket socket = serverSocket.accept();
+                System.out.println("New client connected!");
+
+                ClientHandler handler = new ClientHandler(socket);
+                clientHandlers.add(handler);
+                handler.start();
+            }
+
+        } catch (IOException e) {
+            e.printStackTrace();
+        }
+    }
+
+    static void broadcast(String message, ClientHandler excludeUser) {
+        for (ClientHandler ch : clientHandlers) {
+            if (ch != excludeUser) {
+                ch.sendMessage(message);
+            }
+        }
+    }
+
+    static void removeClient(ClientHandler client) {
+        clientHandlers.remove(client);
+        System.out.println("Client disconnected.");
+    }
+}
+
+class ClientHandler extends Thread {
+
+    private Socket socket;
+    private BufferedReader in;
+    private PrintWriter out;
+
+    public ClientHandler(Socket socket) {
+        this.socket = socket;
+        try {
+            in = new BufferedReader(new InputStreamReader(socket.getInputStream()));
+            out = new PrintWriter(socket.getOutputStream(), true);
+        } catch (IOException e) {
+            e.printStackTrace();
+        }
+    }
+
+    public void sendMessage(String message) {
+        out.println(message);
+    }
+
+    public void run() {
+        try {
+            out.println("Welcome to the Chat!");
+            String message;
+            while ((message = in.readLine()) != null) {
+                System.out.println("Received: " + message);
+                ChatServer.broadcast(message, this);
+            }
+        } catch (IOException e) {
+            e.printStackTrace();
+        } finally {
+            try {
+                socket.close();
+            } catch (IOException e) {
+                e.printStackTrace();
+            }
+            ChatServer.removeClient(this);
+        }
+    }
+}
